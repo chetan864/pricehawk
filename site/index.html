@@ -107,9 +107,9 @@ footer{padding:36px 0 50px;color:var(--soft);font-size:14px;border-top:1px solid
 <h2 id="peel-h">How to use it: Priya gets ready for 1 January</h2>
 <p class="peel-lead">Priya sells kurtas from her own Shopify store. From 1 January 2027 every discount has to show the lowest price of the last 30 days as the &quot;was&quot; price, and she shows the MRP today. Here is how she checked every listing before her next sale.</p>
 <ol class="peel-steps">
-<li><h3>Install PriceHawk</h3><p>The free version opens for download soon. Once it does, open a terminal (Command Prompt on Windows) and type this.</p><pre><code>pip install pricehawk</code></pre><p class="peel-see"><b>You'll see:</b> A line that ends with &quot;Successfully installed pricehawk&quot;.</p><p class="peel-fix"><b>If it doesn't work:</b> If your computer says pip isn&#x27;t found, type <code>python -m pip install pricehawk</code> instead. It needs Python 3.10 or newer. Run every command from the same folder, because that is where PriceHawk keeps its log.</p></li>
+<li><h3>Install PriceHawk</h3><p>Open a terminal (Command Prompt on Windows) and type this.</p><pre><code>pip install pricehawk</code></pre><p class="peel-see"><b>You'll see:</b> A line that ends with &quot;Successfully installed pricehawk&quot;.</p><p class="peel-fix"><b>If it doesn't work:</b> If your computer says pip isn&#x27;t found, type <code>python -m pip install pricehawk</code> instead. It needs Python 3.10 or newer. Run every command from the same folder, because that is where PriceHawk keeps its log.</p></li>
 <li><h3>Rebuild the last 30 days</h3><p>In Shopify, export your orders as a CSV file, save it in that folder as orders_export.csv, then type this.</p><pre><code>pricehawk backfill --orders orders_export.csv</code></pre><p class="peel-see"><b>You'll see:</b> How many past prices were added. They are labelled as rebuilt from past orders, so nobody can mistake them for live records.</p><p class="peel-fix"><b>If it doesn't work:</b> If it says the file has no date column, check that you exported orders, not products.</p></li>
-<li><h3>Log today&#x27;s prices</h3><p>Export your products from Shopify as products_export.csv, then type this. Do it once a day, or after every price change.</p><pre><code>pricehawk record --shopify-csv products_export.csv</code></pre><p class="peel-see"><b>You'll see:</b> &quot;Recorded&quot; and the number of prices saved.</p><p class="peel-fix"><b>If it doesn't work:</b> Selling on Amazon or Flipkart too? Save a price list with sku and price columns and use <code>pricehawk record --csv prices.csv</code> instead.</p></li>
+<li><h3>Log today&#x27;s prices</h3><p>Export your products from Shopify as products_export.csv, then type this. Do it once a day, or after every price change.</p><pre><code>pricehawk record --shopify-csv products_export.csv</code></pre><p class="peel-see"><b>You'll see:</b> &quot;Recorded&quot; and the number of prices saved.</p><p class="peel-fix"><b>Tip:</b> Selling on Amazon or Flipkart too? Save a price list with sku and price columns and use <code>pricehawk record --csv prices.csv</code> instead.</p></li>
 <li><h3>Check every discount</h3><p>PriceHawk works out the right &quot;was&quot; price for each product.</p><pre><code>pricehawk check</code></pre><p class="peel-see"><b>You'll see:</b> Each listing marked FINE, NEEDS FIX or INFLATED, with the exact &quot;was&quot; price to show.</p><p class="peel-fix"><b>If it doesn't work:</b> &quot;No prices recorded yet&quot; means step 3 hasn&#x27;t run in this folder. Run it first, then try again.</p></li>
 <li><h3>Check a sale before it goes live</h3><p>Put the planned sale prices in a file with sku and price columns, then give the start date.</p><pre><code>pricehawk precheck --starts 2027-01-05 --csv planned-sale.csv</code></pre><p class="peel-see"><b>You'll see:</b> The same FINE, NEEDS FIX or INFLATED check for the planned prices.</p></li>
 </ol>
@@ -156,12 +156,12 @@ footer{padding:36px 0 50px;color:var(--soft);font-size:14px;border-top:1px solid
 <pre style="margin:0 0 12px">pip install pricehawk</pre><a class="btn" href="https://github.com/chetan864/pricehawk">Get it on GitHub</a></div>
 <div class="plan pick"><h3>Pro, one store</h3><div class="amt">₹299<span> a month</span></div><p class="small" style="margin:6px 0 0">or ₹2,999 a year, excl. GST</p>
 <ul><li>Everything in Free</li><li>Proof report as PDF, ready to hand over</li><li>Daily read-only Shopify sync</li><li>List of fixes for every flagged listing</li></ul>
-<button class="btn main" disabled>Buy Pro (soon)</button></div>
+<div class="btns" style="margin-top:0"><button class="btn main buy" data-plan="pro_monthly" disabled>Buy monthly</button><button class="btn buy" data-plan="pro_yearly" disabled>Buy yearly</button></div></div>
 <div class="plan"><h3>Business, up to 5 stores</h3><div class="amt">₹799<span> a month</span></div><p class="small" style="margin:6px 0 0">or ₹7,999 a year, excl. GST</p>
 <ul><li>Everything in Pro</li><li>Your store, Amazon, Flipkart and others, each kept apart</li><li>Price files for marketplace listings</li><li>Email help within one working day</li></ul>
-<button class="btn" disabled>Buy Business (soon)</button></div>
+<div class="btns" style="margin-top:0"><button class="btn main buy" data-plan="business_monthly" disabled>Buy monthly</button><button class="btn buy" data-plan="business_yearly" disabled>Buy yearly</button></div></div>
 </div>
-<p class="note">All prices are in rupees and exclude GST, which is added at checkout. Buying opens soon.</p>
+<p class="note">All prices are in rupees and exclude GST, which is added at checkout. Your licence key and the Pro package arrive by email within minutes. Payments are handled by Paddle, our merchant of record.</p>
 </div>
 </section>
 
@@ -189,6 +189,17 @@ footer{padding:36px 0 50px;color:var(--soft);font-size:14px;border-top:1px solid
   const c=document.createElement('span');c.className='callout';c.textContent='Lowest: ₹1,099';
   c.style.left=((lowIdx+1.5)/(days.length+1)*100)+'%';strip.appendChild(c);
 }
+</script>
+<script>
+// Paddle checkout, same setup as the other Hawk sites. Client token and price ids are public by design.
+const PADDLE={environment:"production",clientToken:"live_3f684c9b0d9857a687e3baec10d",
+prices:{pro_monthly:"pri_01mag7r1bv505nyzvddaj9a8ns",pro_yearly:"pri_01mag7rtxsw078k99egc4dq3zj",business_monthly:"pri_01mag7ns8wjy3s5mht9t2rnd8t",business_yearly:"pri_01mag7pex89dwa226p1ap4tq0b"}};
+(function(){const bs=document.querySelectorAll(".plan .buy");if(!PADDLE.clientToken||!Object.values(PADDLE.prices).every(Boolean))return;
+const s=document.createElement("script");s.src="https://cdn.paddle.com/paddle/v2/paddle.js";
+s.onload=()=>{Paddle.Initialize({token:PADDLE.clientToken});
+bs.forEach(b=>{const id=PADDLE.prices[b.dataset.plan];if(!id)return;b.disabled=false;b.addEventListener("click",()=>Paddle.Checkout.open({items:[{priceId:id,quantity:1}]}));});
+const want=new URLSearchParams(location.search).get("buy");if(want&&Object.prototype.hasOwnProperty.call(PADDLE.prices,want))Paddle.Checkout.open({items:[{priceId:PADDLE.prices[want],quantity:1}]});};
+document.head.append(s);})();
 </script>
 </body>
 </html>
