@@ -14,6 +14,13 @@ keywords = ["pricing", "discount", "prior-price", "consumer-protection", "india"
 classifiers = ["Programming Language :: Python :: 3", "License :: OSI Approved :: Apache Software License", "Operating System :: OS Independent"]
 dependencies = []
 
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.urls]
+Homepage = "https://chetan864.github.io/pricehawk/"
+Source = "https://github.com/chetan864/pricehawk"
+
 [project.scripts]
 pricehawk = "pricehawk.cli:main"
 
