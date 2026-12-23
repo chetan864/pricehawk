@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PriceHawk: show every discount without fear</title>
+<meta name="claude:search" content="Sales page for PriceHawk, a tool for Indian online sellers that keeps a tamper-evident price log, works out the 30-day prior price under India's 2027 e-commerce discount rule and flags inflated strike-through prices. It shows a sample product card, a 30-day price strip, how it works in four steps and proposed plans in rupees. Like a compliance landing page or a pricing page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#11141a,#eef1f6);--soft:light-dark(#4a5160,#a9b1bf);--line:light-dark(#e3e6ec,#262b35);--panel:light-dark(#f5f6f8,#161a22);
+--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0 0 .5em}
+h1{font-size:clamp(34px,5.4vw,52px)}h2{font-size:clamp(26px,3.6vw,38px)}h3{font-size:20px;line-height:1.2}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--blue)}
+code,pre{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}pre{overflow-x:auto;background:var(--panel);padding:14px 16px;border-radius:10px;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+nav{display:flex;gap:18px;align-items:center;padding:18px 0;flex-wrap:wrap}
+nav b{font-size:20px;font-weight:800;margin-right:auto}nav a{color:var(--ink);text-decoration:none;font-weight:600}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:40px;align-items:center;padding:28px 0 56px}
+.lead{font-size:19px;color:var(--soft)}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;font-weight:700;text-decoration:none;border:2px solid var(--ink);color:var(--ink);background:transparent;font:inherit;cursor:pointer}
+.btn.main{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+.small{font-size:14px;color:var(--soft)}
+.pic{background:var(--panel);border-radius:18px;padding:22px;border:1px solid var(--line)}
+.card{background:var(--bg);border-radius:14px;padding:16px 18px;border:1px solid var(--line);display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center}
+.thumb{width:72px;height:72px;border-radius:10px;background:linear-gradient(160deg,#1f3a8a,#0a5cff 60%,#5c8dff)}
+.price{font-size:28px;font-weight:800}.price s{font-size:18px;color:var(--soft);font-weight:600;margin-left:8px;text-decoration-color:var(--red);text-decoration-thickness:2px}
+.flag{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:var(--red);color:#fff;font-size:14px;font-weight:700}
+.strip{display:flex;align-items:flex-end;gap:3px;height:150px;margin:22px 0 8px;padding-top:26px;position:relative}
+.strip i{flex:1;background:var(--blue);border-radius:3px 3px 0 0;opacity:.8}
+.strip i.low{background:var(--red);opacity:1}
+.strip i.sale{background:var(--amber);opacity:1}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+.callout{position:absolute;font-size:13px;font-weight:700;color:var(--red);white-space:nowrap;transform:translateX(-50%);top:0}
+.fix{margin-top:14px;padding:12px 14px;border-radius:10px;border:2px solid var(--green);font-weight:600}
+.band{padding:64px 0;border-top:1px solid var(--line)}
+.band.blue{background:var(--blue);color:#fff;border:0}.band.blue p{color:#e8eeff}.band.blue a{color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:26px}
+.stats b{display:block;font-size:clamp(30px,4.4vw,46px);font-weight:800;line-height:1.05}
+.line{position:relative;display:grid;gap:26px;margin-top:28px;padding-left:44px}
+.line::before{content:"";position:absolute;left:14px;top:8px;bottom:8px;width:8px;border-radius:4px;background:var(--red)}
+.stop{position:relative}.stop::before{content:"";position:absolute;left:-40px;top:2px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:6px solid var(--ink)}
+.stop p{color:var(--soft);margin:0}
+.quote{border-left:6px solid var(--amber);padding:6px 0 6px 18px;font-size:19px;max-width:70ch}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}
+ul{padding-left:1.1em;margin:0}li{margin:.35em 0}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:26px}
+.plan{border:2px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column}
+.plan.pick{border-color:var(--blue)}
+.plan .amt{font-size:38px;font-weight:800;line-height:1}.plan .amt span{font-size:16px;font-weight:600;color:var(--soft)}
+.plan ul{margin:14px 0 18px;flex:1}
+.plan button[disabled]{opacity:.55;cursor:not-allowed}
+.note{background:var(--amber);color:#11141a;border-radius:10px;padding:10px 14px;font-weight:600;margin-top:20px;max-width:none}
+details{border-bottom:1px solid var(--line);padding:14px 0}summary{font-weight:700;cursor:pointer;min-height:28px}
+details p{margin:10px 0 0}
+footer{padding:36px 0 50px;color:var(--soft);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:860px){.hero,.two,.plans{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.strip i{transition:height .4s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><b>PriceHawk</b><a href="#how">How it works</a><a href="#rule">The rule</a><a href="#plans">Plans</a><a href="#faq">Questions</a></nav>
+
+<section class="hero">
+<div>
+<h1>Show every discount without fear of a fine.</h1>
+<p class="lead">From 1 January 2027, every "was ₹1,299, now ₹999" in India must show the lowest price of the last 30 days as the "was" price. PriceHawk keeps the proof for you, and tells you which strike-through prices to fix before a shopper or the regulator does.</p>
+<div class="btns"><a class="btn main" href="#plans">See plans</a><a class="btn" href="#how">How it works</a></div>
+<p class="small" style="margin-top:14px">Runs on your own computer. Your prices and sales never leave it.</p>
+</div>
+<div class="pic" aria-label="Example: a kurta shown at ₹999, was ₹1,299, while its lowest price in the last 30 days was ₹1,099">
+<div class="card"><div class="thumb" role="img" aria-label="Product photo"></div>
+<div><div>Indigo cotton kurta</div><div class="price">₹999<s>₹1,299</s></div><span class="flag">Inflated "was" price</span></div></div>
+<div class="strip" id="strip"></div>
+<div class="axis"><span>30 days ago</span><span>Sale starts today</span></div>
+<div class="fix">Show "was ₹1,099". That was the lowest price in the last 30 days, on day 12.</div>
+<p class="small" style="margin:10px 0 0">Example from the demo store that ships with PriceHawk.</p>
+</div>
+</section>
+</div>
+
+<section class="band blue">
+<div class="wrap">
+<h2>Most Indian stores show a "was" price the new rule won't accept.</h2>
+<p>The usual habit is to strike through the MRP or an old list price. From 1 January, the "was" price has to be the lowest price you charged in the 30 days before the sale. If you ran a short sale three weeks ago, that sale price is now your "was" price.</p>
+<div class="stats">
+<div><b>1 Jan 2027</b>The rule starts, with no grace period.</div>
+<div><b>₹10 lakh</b>What the consumer regulator can fine a brand for a misleading ad, ₹50 lakh for a repeat (Consumer Protection Act, s. 21(2)).</div>
+<div><b>30 days</b>of price history you need on day one. Shopify doesn't keep it. PriceHawk rebuilds it from your orders.</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="how">
+<div class="wrap">
+<h2>Four steps, about ten minutes to set up.</h2>
+<div class="line">
+<div class="stop"><h3>1. Rebuild your last 30 days from your orders</h3><p>Export your orders from Shopify (or any store) and PriceHawk turns each sale into a dated price record. You're covered on day one, and those records are labelled as rebuilt so nobody can say you passed them off as live.</p></div>
+<div class="stop"><h3>2. Log today's prices, every day</h3><p>From a Shopify product export, a price-list CSV, or a read-only link to your Shopify store. Each record is chained to the one before it, so a changed or deleted line shows up at once.</p></div>
+<div class="stop"><h3>3. Check every discount, and every sale before it goes live</h3><p>Each listing comes back as fine, needs a fix, or inflated, with the exact "was" price to show. Plan a sale, run the check, then launch it.</p></div>
+<div class="stop"><h3>4. Hand over a proof report if anyone asks</h3><p>A PDF and web report per product: the rule, the 30-day window, every recorded price with its source, and a check that the log hasn't been changed. Anyone can recheck it with a standard SHA-256 tool.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="rule">
+<div class="wrap two">
+<div>
+<h2>What the rule says</h2>
+<p class="quote">"Where an e-commerce entity or the seller announces a price reduction for any goods or services on its platform, it shall indicate the prior price of such goods or services along with reduced price." Prior price means "the lowest price of a good or service thirty days prior to the announcement of price reduction."</p>
+<p class="small">Consumer Protection (E-Commerce) (Amendment) Rules, 2026, G.S.R. 789(E), notified 9 September 2026, in force 1 January 2027. The e-commerce rules cover single-brand stores and your own website, not only marketplaces.</p>
+</div>
+<div>
+<h2>Your data stays with you</h2>
+<ul>
+<li>PriceHawk runs on your computer. We never see your prices, orders or customers.</li>
+<li>It only reads. It never changes a price in your store. Fixes come as a list you can apply if you agree.</li>
+<li>The Shopify link uses a read-only key that you create and can delete any time.</li>
+<li>The free core is open source, so your developer or CA can check exactly what it does.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="plans">
+<div class="wrap">
+<h2>Pick what fits your store.</h2>
+<div class="plans">
+<div class="plan"><h3>Free</h3><div class="amt">₹0</div>
+<ul><li>Tamper-evident price log</li><li>30-day prior price for every product</li><li>Discount check and pre-sale check</li><li>Rebuild history from your orders</li><li>Open source</li></ul>
+<button class="btn" disabled>Download (soon)</button></div>
+<div class="plan pick"><h3>Pro, one store</h3><div class="amt">₹299<span> a month</span></div><p class="small" style="margin:6px 0 0">or ₹2,999 a year, plus GST</p>
+<ul><li>Everything in Free</li><li>Proof report as PDF, ready to hand over</li><li>Daily read-only Shopify sync</li><li>List of fixes for every flagged listing</li></ul>
+<button class="btn main" disabled>Buy Pro (soon)</button></div>
+<div class="plan"><h3>Business, up to 5 stores</h3><div class="amt">₹799<span> a month</span></div><p class="small" style="margin:6px 0 0">or ₹7,999 a year, plus GST</p>
+<ul><li>Everything in Pro</li><li>Your store, Amazon, Flipkart and others, each kept apart</li><li>Price files for marketplace listings</li><li>Email help within one working day</li></ul>
+<button class="btn" disabled>Buy Business (soon)</button></div>
+</div>
+<p class="note">Proposed prices. Buying isn't switched on yet.</p>
+</div>
+</section>
+
+<section class="band" id="faq">
+<div class="wrap">
+<h2>Questions sellers ask</h2>
+<details><summary>I only sell on Amazon or Flipkart. Is this for me?</summary><p>The rule names "the e-commerce entity or the seller", so marketplace sellers are covered too. The marketplace may add its own tool later. Until then, PriceHawk works from your price files and order reports for each channel.</p></details>
+<details><summary>Can I keep striking through the MRP?</summary><p>You still have to print the MRP. But if you announce a discount, the "was" price you show must be the 30-day low. PriceHawk tells you when your strike-through is the MRP and not the 30-day low.</p></details>
+<details><summary>What if a product is new and has less than 30 days of history?</summary><p>The rule doesn't say. PriceHawk uses the lowest price since the product's first record and marks it clearly in the report, so you can decide with your adviser.</p></details>
+<details><summary>Does this make me compliant?</summary><p>It gives you the numbers and the record. Showing the right "was" price on your pages is still your step, and this isn't legal advice. Keep screenshots of sale pages too, since the log records prices, not what a shopper saw.</p></details>
+<details><summary>Do you use AI on my data?</summary><p>No. PriceHawk is plain arithmetic on your own records, on your own computer.</p></details>
+</div>
+</section>
+
+<footer><div class="wrap">PriceHawk is part of the Hawk family of tools for data-heavy compliance work. This page explains the rule in plain words and is not legal advice.</div></footer>
+
+<script>
+{
+  const days=[1299,1299,1299,1299,1299,1299,1299,1299,1299,1299,1299,1099,1099,1099,1299,1299,1299,1299,1299,1299,1299,1299,1299,1299,1299,1299,1299,1299,1299,1299];
+  const strip=document.getElementById('strip');
+  const max=1400,min=900;
+  strip.innerHTML=days.map((p,i)=>`<i class="${p===1099?'low':''}" style="height:${Math.round((p-min)/(max-min)*100)}%" title="Day ${i+1}: ₹${p.toLocaleString('en-IN')}"></i>`).join('')+'<i class="sale" style="height:20%" title="Today: ₹999"></i>';
+  const lowIdx=days.indexOf(1099);
+  const c=document.createElement('span');c.className='callout';c.textContent='Lowest: ₹1,099';
+  c.style.left=((lowIdx+1.5)/(days.length+1)*100)+'%';strip.appendChild(c);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pricehawk"
+version = "0.1.0"
+description = "Show every discount without fear: a tamper-evident price log that works out India's 30-day prior price and flags inflated strike-through prices. Runs on your machine."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+authors = [{name = "Chetan"}]
+keywords = ["pricing", "discount", "prior-price", "consumer-protection", "india", "shopify", "ecommerce", "compliance"]
+classifiers = ["Programming Language :: Python :: 3", "License :: OSI Approved :: Apache Software License", "Operating System :: OS Independent"]
+dependencies = []
+
+[project.scripts]
+pricehawk = "pricehawk.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
