@@ -64,6 +64,7 @@ footer{padding:36px 0 50px;color:var(--soft);font-size:14px;border-top:1px solid
 @media(max-width:860px){.hero,.two,.plans{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.strip i{transition:height .4s}}
 </style>
+<link rel="stylesheet" href="/peel.css">
 </head>
 <body>
 <div class="wrap">
@@ -99,6 +100,22 @@ footer{padding:36px 0 50px;color:var(--soft);font-size:14px;border-top:1px solid
 </div>
 </section>
 
+<!-- How to use it: a beginner story, step by step -->
+<section id="how-to-use" class="peel" aria-labelledby="peel-h">
+<div class="peel-in">
+<p class="peel-kicker">New here? Start with this</p>
+<h2 id="peel-h">How to use it: Priya gets ready for 1 January</h2>
+<p class="peel-lead">Priya sells kurtas from her own Shopify store. From 1 January 2027 every discount has to show the lowest price of the last 30 days as the &quot;was&quot; price, and she shows the MRP today. Here is how she checked every listing before her next sale.</p>
+<ol class="peel-steps">
+<li><h3>Install PriceHawk</h3><p>The free version opens for download soon. Once it does, open a terminal (Command Prompt on Windows) and type this.</p><pre><code>pip install pricehawk</code></pre><p class="peel-see"><b>You'll see:</b> A line that ends with &quot;Successfully installed pricehawk&quot;.</p><p class="peel-fix"><b>If it doesn't work:</b> If your computer says pip isn&#x27;t found, type <code>python -m pip install pricehawk</code> instead. It needs Python 3.10 or newer. Run every command from the same folder, because that is where PriceHawk keeps its log.</p></li>
+<li><h3>Rebuild the last 30 days</h3><p>In Shopify, export your orders as a CSV file, save it in that folder as orders_export.csv, then type this.</p><pre><code>pricehawk backfill --orders orders_export.csv</code></pre><p class="peel-see"><b>You'll see:</b> How many past prices were added. They are labelled as rebuilt from past orders, so nobody can mistake them for live records.</p><p class="peel-fix"><b>If it doesn't work:</b> If it says the file has no date column, check that you exported orders, not products.</p></li>
+<li><h3>Log today&#x27;s prices</h3><p>Export your products from Shopify as products_export.csv, then type this. Do it once a day, or after every price change.</p><pre><code>pricehawk record --shopify-csv products_export.csv</code></pre><p class="peel-see"><b>You'll see:</b> &quot;Recorded&quot; and the number of prices saved.</p><p class="peel-fix"><b>If it doesn't work:</b> Selling on Amazon or Flipkart too? Save a price list with sku and price columns and use <code>pricehawk record --csv prices.csv</code> instead.</p></li>
+<li><h3>Check every discount</h3><p>PriceHawk works out the right &quot;was&quot; price for each product.</p><pre><code>pricehawk check</code></pre><p class="peel-see"><b>You'll see:</b> Each listing marked FINE, NEEDS FIX or INFLATED, with the exact &quot;was&quot; price to show.</p><p class="peel-fix"><b>If it doesn't work:</b> &quot;No prices recorded yet&quot; means step 3 hasn&#x27;t run in this folder. Run it first, then try again.</p></li>
+<li><h3>Check a sale before it goes live</h3><p>Put the planned sale prices in a file with sku and price columns, then give the start date.</p><pre><code>pricehawk precheck --starts 2027-01-05 --csv planned-sale.csv</code></pre><p class="peel-see"><b>You'll see:</b> The same FINE, NEEDS FIX or INFLATED check for the planned prices.</p></li>
+</ol>
+<p class="peel-end">Priya fixes three listings before the sale goes live, and keeps a tamper-evident record of her prices in case anyone ever asks.</p>
+</div>
+</section>
 <section class="band" id="how">
 <div class="wrap">
 <h2>Four steps, about ten minutes to set up.</h2>
