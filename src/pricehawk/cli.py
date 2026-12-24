@@ -193,6 +193,9 @@ def main(argv=None):
     p.add_argument("--on", help="announcement date YYYY-MM-DD (default today, Indian time)")
     p.set_defaults(fn=cmd_prior)
 
+    from .server import setup as api_setup
+    api_setup(sub, ledger_from)
+
     args = ap.parse_args(argv)
     try:
         args.fn(args)

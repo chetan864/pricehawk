@@ -58,6 +58,23 @@ from live captures.
 * The rule is silent on products with less than 30 days of history. PriceHawk then uses the
   lowest price since the first record and says so.
 
+## Use it from your own systems (API)
+
+```
+pricehawk api
+```
+
+This starts a private API on your own computer and prints its token. From any language:
+
+```
+curl http://127.0.0.1:8704/v1/precheck \
+  -H "Authorization: Bearer YOUR-TOKEN" -H "Content-Type: application/json" \
+  -d '{"starts": "2027-01-15", "prices": [{"sku": "TSHIRT-RED", "price": 399, "compare_at": 499}]}'
+```
+
+It listens only on your computer unless you choose otherwise, and writes no log of requests. `/openapi.json` describes every call.
+[All the calls, a beginner guide and a runbook](https://chetan864.github.io/api.html#pricehawk)
+
 ## Limits
 
 PriceHawk records prices; it can't prove what a shopper saw on screen, so keep screenshots of

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pricehawk"
-version = "0.1.0"
+version = "0.1.1"
 description = "Show every discount without fear: a tamper-evident price log that works out India's 30-day prior price and flags inflated strike-through prices. Runs on your machine."
 readme = "README.md"
 requires-python = ">=3.10"
