@@ -64,7 +64,7 @@ from live captures.
 pricehawk api
 ```
 
-This starts a private API on your own computer and prints its token. From any language:
+This starts an open API on your own computer and prints its token. From any language:
 
 ```
 curl http://127.0.0.1:8704/v1/precheck \

@@ -1,4 +1,4 @@
-"""`pricehawk api`: record prices and check discounts from your store or ERP, over a private HTTP API. Prices are in rupees."""
+"""`pricehawk api`: record prices and check discounts from your store or ERP, over an HTTP API you run yourself. Prices are in rupees."""
 from __future__ import annotations
 
 import datetime as dt
@@ -84,7 +84,7 @@ def routes(ledger):
 
 
 def setup(sub, ledger_from):
-    p = sub.add_parser("api", help="run a private HTTP API, so your own systems can use PriceHawk")
+    p = sub.add_parser("api", help="run an HTTP API on this computer, so your own systems can use PriceHawk")
     add_arguments(p, 8704)
 
     def run(a):
