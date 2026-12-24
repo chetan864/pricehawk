@@ -1,5 +1,7 @@
 # PriceHawk
 
+[Website](https://chetan864.github.io/pricehawk/) · [How it works](https://chetan864.github.io/pricehawk/#how) · [The rule](https://chetan864.github.io/pricehawk/#rule) · [Runbooks](https://chetan864.github.io/pricehawk/runbooks.html) · [Plans](https://chetan864.github.io/pricehawk/#plans)
+
 **Show every discount without fear of a fine.**
 
 From 1 January 2027, any discount shown in India must show the *prior price*: the lowest price
