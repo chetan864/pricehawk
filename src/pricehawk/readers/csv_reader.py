@@ -2,10 +2,27 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import io
 from pathlib import Path
 
-from ..ledger import IST, Observation
-from ..money import to_paise
+from ..ledger import IST, Observation, ist_date, parse_ts
+from ..money import row_prices
+
+
+def open_text(path):
+    """The file as text. Excel saves "Unicode Text" as UTF-16, which is read too."""
+    data = Path(path).read_bytes()
+    try:
+        text = data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    except UnicodeDecodeError:
+        raise ValueError(f"{path}: can't read this file's letters. In Excel, choose Save As and 'CSV UTF-8'") from None
+    return io.StringIO(text.replace("\0", ""), newline="")
+
+
+def table(f):
+    head = f.readline()
+    f.seek(0)
+    return csv.DictReader(f, delimiter="\t" if "\t" in head and "," not in head else ",")
 
 ALIASES = {
     "sku": ["sku", "variant sku", "seller sku", "sku id", "item sku", "product id", "asin", "fsn", "id"],
@@ -49,12 +66,18 @@ def parse_date(text: str) -> str:
     return (t if t.tzinfo else t.replace(tzinfo=IST)).isoformat()
 
 
-def read_price_csv(path: str | Path, channel: str | None = None, backfill: bool = False) -> list[Observation]:
+def skipped(skips, price):
+    if skips is not None:
+        k = "blank" if price is None else "zero"
+        skips[k] = skips.get(k, 0) + 1
+
+
+def read_price_csv(path: str | Path, channel: str | None = None, backfill: bool = False, skips: dict | None = None) -> list[Observation]:
     """A plain price list: one row per SKU with price and, if a discount is shown, the struck-through price.
     With backfill=True the file holds past prices (needs a date column) and is labelled as declared by the seller."""
     out = []
-    with open(path, newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
+    with open_text(path) as f:
+        reader = table(f)
         cols = _map(reader.fieldnames or [])
         for need in ("sku", "price"):
             if need not in cols:
@@ -65,19 +88,15 @@ def read_price_csv(path: str | Path, channel: str | None = None, backfill: bool 
             sku = (row.get(cols["sku"]) or "").strip()
             if not sku:
                 continue
-            try:
-                price = to_paise(row.get(cols["price"]))
-            except ValueError as exc:
-                raise ValueError(f"{path} row {i}: {exc}") from exc
-            if price is None:
+            money = row_prices(i, path, **{k: row.get(cols[k]) if k in cols else None for k in ("price", "compare_at", "mrp")})
+            if not money["price"]:                # blank, or 0 (a gift or a sample): no price anyone was charged
+                skipped(skips, money["price"])
                 continue
             ob = Observation(
                 sku=sku,
-                price=price,
-                compare_at=to_paise(row.get(cols["compare_at"])) if "compare_at" in cols else None,
-                mrp=to_paise(row.get(cols["mrp"])) if "mrp" in cols else None,
+                **money,
                 title=(row.get(cols["title"]) or "").strip() if "title" in cols else "",
-                channel=channel or ((row.get(cols["channel"]) or "").strip() if "channel" in cols else "") or "store",
+                channel=channel or ((row.get(cols["channel"]) or "").strip().lower() if "channel" in cols else "") or "store",
                 effective_at=parse_date(row[cols["date"]]) if "date" in cols and row.get(cols["date"]) else None,
                 source="declared-backfill" if backfill else "csv",
             )
@@ -88,9 +107,10 @@ def read_price_csv(path: str | Path, channel: str | None = None, backfill: bool 
     return out
 
 
-def read_orders_csv(path: str | Path, channel: str = "store") -> list[Observation]:
+def read_orders_csv(path: str | Path, channel: str | None = None, skips: dict | None = None) -> list[Observation]:
     """Rebuild past prices from an order export (Shopify 'Export orders' CSV or any file with
-    date, SKU and unit price). Each sold line is proof of the price charged that day."""
+    date, SKU and unit price). Each sold line is proof of the price charged that day. A Shopify export goes under the
+    channel 'shopify', the same as its product export, so the two histories join up."""
     alias = {
         "date": ["created at", "order date", "date", "paid at"],
         "sku": ["lineitem sku", "sku", "seller sku"],
@@ -99,8 +119,8 @@ def read_orders_csv(path: str | Path, channel: str = "store") -> list[Observatio
         "compare_at": ["lineitem compare at price", "compare at price"],
     }
     out = []
-    with open(path, newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
+    with open_text(path) as f:
+        reader = table(f)
         norm = {_norm(h): h for h in reader.fieldnames or []}
         cols = {}
         for field, names in alias.items():
@@ -111,22 +131,29 @@ def read_orders_csv(path: str | Path, channel: str = "store") -> list[Observatio
         for need in ("date", "sku", "price"):
             if need not in cols:
                 raise ValueError(f"{path}: order export has no {need} column")
-        seen = set()
-        for row in reader:
+        if channel is None:
+            channel = "shopify" if "lineitem sku" in norm else "store"
+        for i, row in enumerate(reader, 2):
             sku = (row.get(cols["sku"]) or "").strip()
             when = (row.get(cols["date"]) or "").strip()
             if not sku or not when:
                 continue
-            price = to_paise(row.get(cols["price"]))
-            if price is None:
+            money = row_prices(i, path, **{k: row.get(cols[k]) if k in cols else None for k in ("price", "compare_at")})
+            if not money["price"]:                # a free gift, a replacement, a 100% coupon
+                skipped(skips, money["price"])
                 continue
-            iso = parse_date(when)
-            dedupe = (sku, iso[:10], price)
-            if dedupe in seen:
-                continue
-            seen.add(dedupe)
-            out.append(Observation(sku=sku, price=price,
-                                   compare_at=to_paise(row.get(cols["compare_at"])) if "compare_at" in cols else None,
+            try:
+                iso = parse_date(when)
+            except ValueError:
+                raise ValueError(f"{path} row {i}: not a date: {when!r}") from None
+            out.append(Observation(sku=sku, **money,
                                    title=(row.get(cols["title"]) or "").strip() if "title" in cols else "",
                                    channel=channel, effective_at=iso, source="orders-backfill"))
-    return out
+    # One line per price change is enough. The order in time matters: 500, 300, 500 in one day ended at 500.
+    out.sort(key=lambda o: (o.sku, parse_ts(o.effective_at)))
+    keep, last = [], None
+    for o in out:
+        if last is None or (last.sku, last.price, ist_date(last.effective_at)) != (o.sku, o.price, ist_date(o.effective_at)):
+            keep.append(o)
+        last = o
+    return keep

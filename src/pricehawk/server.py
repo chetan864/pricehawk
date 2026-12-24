@@ -20,7 +20,10 @@ def _rupees(p):
 
 def _day(text, what):
     try:
-        return dt.date.fromisoformat(str(text))
+        d = dt.date.fromisoformat(str(text))
+        if not 2000 <= d.year <= 2100:
+            raise ValueError
+        return d
     except ValueError:
         raise ApiError(400, f"'{what}' must be a date like 2027-01-15") from None
 
@@ -30,9 +33,9 @@ def _observations(body):
     for i, r in enumerate(rows(body, "prices"), 1):
         sku = str(r.get("sku") or "").strip()
         price = to_paise(r.get("price"))
-        if not sku or price is None:
-            raise ApiError(400, f"price {i} needs a sku and a price")
-        out.append(Observation(sku=sku, price=price, compare_at=to_paise(r.get("compare_at")), mrp=to_paise(r.get("mrp")),
+        if not sku or not price:
+            raise ApiError(400, f"price {i} needs a sku and a price above 0")
+        out.append(Observation(sku=sku, price=price, compare_at=to_paise(r.get("compare_at")) or None, mrp=to_paise(r.get("mrp")) or None,
                                title=str(r.get("title") or "")[:500], channel=str(r.get("channel") or "store")[:100]))
     return out
 
@@ -59,7 +62,7 @@ def routes(ledger):
     def prior(body, q):
         if not q.get("sku"):
             raise ApiError(400, "'sku' is needed, for example /v1/prior?sku=TSHIRT-RED")
-        ch, on = q.get("channel") or "store", _day(q["on"], "on") if q.get("on") else today_ist()
+        ch, on = (q.get("channel") or "store").strip().lower(), _day(q["on"], "on") if q.get("on") else today_ist()
         p = prior_price(ledger.prices(), q["sku"], ch, on)
         return {"sku": q["sku"], "channel": ch, "announced_on": on.isoformat(), "prior_price": _rupees(p.prior),
                 "window": [p.window_start.isoformat(), p.window_end.isoformat()], "coverage": p.coverage_note}

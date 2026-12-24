@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Iterator
 
+from .money import MAX_RUPEES
+
 try:
     import fcntl
 except ImportError:  # Windows
@@ -72,12 +74,18 @@ class Observation:
     effective_at: str | None = None  # ISO time the price was in effect; None = now
     source: str = "csv"
 
+    def __post_init__(self):
+        self.channel = str(self.channel or "").strip().lower() or "store"        # 'Amazon' and 'amazon' are one channel
+
     def key(self) -> tuple[str, str]:
         return (self.channel, self.sku)
 
 
-class TamperError(Exception):
+class TamperError(ValueError):
     pass
+
+
+CUT = "wasn't finished, probably because the power went or the program was stopped. Run: pricehawk repair"
 
 
 @contextmanager
@@ -124,10 +132,16 @@ class Ledger:
             step = min(size, 65536)
             while True:
                 f.seek(size - step)
-                lines = f.read(step).splitlines()
+                block = f.read(step)
+                lines = [x for x in block.split(b"\n") if x.strip()]
                 if len(lines) > 1 or step == size:
-                    last = json.loads(lines[-1])
-                    return last["seq"], last["hash"]
+                    if not lines:
+                        return 0, GENESIS
+                    try:
+                        last = json.loads(lines[-1])
+                        return last["seq"], last["hash"]
+                    except (ValueError, KeyError, TypeError):
+                        raise TamperError(f"the last line of {self.path} {CUT}") from None
                 step = min(size, step * 2)
 
     def _seal(self, body: dict, prev: str) -> dict:
@@ -150,6 +164,11 @@ class Ledger:
                     raise ValueError(f"unknown source {ob.source}")
                 if not ob.sku:
                     raise ValueError("a price line has no SKU")
+                for what, v in (("price", ob.price), ("was price", ob.compare_at), ("MRP", ob.mrp)):
+                    if v is None and what != "price":
+                        continue
+                    if not isinstance(v, int) or not 1 <= v <= MAX_RUPEES * 100:      # this log can't be corrected later
+                        raise ValueError(f"{ob.sku}: a {what} must be between 0.01 and 10 crore")
                 if ob.effective_at and parse_ts(ob.effective_at) > dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1):
                     raise ValueError(f"{ob.sku}: a price dated {ob.effective_at} is in the future")
                 seq += 1
@@ -160,7 +179,7 @@ class Ledger:
                     "effective_at": ob.effective_at or recorded,
                     "sku": ob.sku,
                     "title": ob.title,
-                    "channel": ob.channel,
+                    "channel": ob.channel.strip().lower(),
                     "currency": ob.currency,
                     "price": ob.price,
                     "compare_at": ob.compare_at,
@@ -177,8 +196,13 @@ class Ledger:
 
     def _write(self, lines: list[str]) -> None:
         """All of a batch or, if a line in it is wrong, none of it. Always the same line ending."""
+        whole = True
+        if self.path.exists() and self.path.stat().st_size:
+            with self.path.open("rb") as f:
+                f.seek(-1, 2)
+                whole = f.read(1) == b"\n"
         with self.path.open("a", encoding="utf-8", newline="\n") as f:
-            f.write("".join(lines))
+            f.write(("" if whole or not lines else "\n") + "".join(lines))
             f.flush()
             os.fsync(f.fileno())
 
@@ -192,6 +216,33 @@ class Ledger:
             entry = self._seal({"seq": seq + 1, "kind": "seal", "recorded_at": now_utc(), "lines": seq}, prev)
             self._write([json.dumps(entry, ensure_ascii=False) + "\n"])
         return entry
+
+    def repair(self) -> int:
+        """Set aside a last line that was cut off (a power cut, a full disk) and write in the log that this was done. Only an
+        unfinished last line can be moved: anything else that is wrong stays, for verify to show. Returns the bytes moved."""
+        if not self.path.exists():
+            return 0
+        with _locked(self.path):
+            data = self.path.read_bytes()
+            body = data.rstrip(b"\r\n \t")
+            at = body.rfind(b"\n") + 1
+            half = body[at:]
+            try:
+                if not half or isinstance(json.loads(half), dict):
+                    return 0
+            except ValueError:
+                pass
+            with self.path.with_name("ledger.broken").open("ab") as f:
+                f.write(half + b"\n")
+                f.flush()
+                os.fsync(f.fileno())
+            with self.path.open("r+b") as f:
+                f.truncate(at)
+            seq, prev = self._last()
+            entry = self._seal({"seq": seq + 1, "kind": "repair", "recorded_at": now_utc(), "removed_bytes": len(half),
+                                "removed_sha256": hashlib.sha256(half).hexdigest()}, prev)
+            self._write([json.dumps(entry, ensure_ascii=False) + "\n"])
+        return len(half)
 
     # ---------- reading ----------
     def _size(self) -> int:
@@ -210,13 +261,15 @@ class Ledger:
                 if left <= 0:
                     return
                 left -= len(raw)
-                line = raw.decode("utf-8").strip()
-                if not line:
+                if not raw.strip():
                     continue
                 try:
-                    yield json.loads(line)
-                except json.JSONDecodeError as exc:
-                    raise TamperError(f"line {n} is not valid JSON") from exc
+                    entry = json.loads(raw)
+                    if not isinstance(entry, dict):
+                        raise ValueError
+                except ValueError as exc:
+                    raise TamperError(f"line {n} {CUT}" if left <= 0 else f"line {n} is not valid JSON") from exc
+                yield entry
 
     def verify(self) -> dict:
         """Recompute the whole chain. Returns a summary; raises nothing."""
@@ -257,4 +310,4 @@ class Ledger:
         }
 
     def prices(self) -> list[dict]:
-        return [e for e in self.entries() if e.get("kind") == "price"]
+        return [{**e, "channel": str(e.get("channel") or "store").strip().lower()} for e in self.entries() if e.get("kind") == "price"]

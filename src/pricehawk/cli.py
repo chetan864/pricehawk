@@ -25,13 +25,56 @@ def ledger_from(args) -> Ledger:
 
 
 def load(args):
+    skips: dict = {}
     if args.shopify_json:
-        return read_shopify_products_json(args.shopify_json, args.channel or "shopify")
-    if args.shopify_csv:
-        return read_shopify_export_csv(args.shopify_csv, args.channel or "shopify")
-    if args.csv:
-        return read_price_csv(args.csv, args.channel)
-    raise SystemExit("Give one of --csv, --shopify-csv or --shopify-json")
+        obs = read_shopify_products_json(args.shopify_json, args.channel or "shopify", skips)
+    elif args.shopify_csv:
+        obs = read_shopify_export_csv(args.shopify_csv, args.channel or "shopify", skips)
+    elif args.csv:
+        obs = read_price_csv(args.csv, args.channel, skips=skips)
+    else:
+        raise SystemExit("Give one of --csv, --shopify-csv or --shopify-json")
+    return _some(obs, skips)
+
+
+def _some(obs, skips):
+    """A nightly job must not look healthy while nothing is logged."""
+    if skips.get("zero"):
+        print(f"{skips['zero']} row(s) with a price of 0 (gifts, samples, replacements) were left out.")
+    if skips.get("blank"):
+        print(f"{skips['blank']} row(s) with no price were left out.")
+    if not obs:
+        raise ValueError("no prices found in this file, so nothing was logged. Check that it has a product code and a price on each row")
+    return obs
+
+
+def day(text, what) -> dt.date:
+    try:
+        d = dt.date.fromisoformat(text)
+        if 2000 <= d.year <= 2100:
+            return d
+    except ValueError:
+        pass
+    raise ValueError(f"{what} must be a date like 2027-01-15, not {text!r}")
+
+
+def rounding(args) -> int:
+    t = args.tolerance_rupees
+    if not 0 <= t < 1e6:
+        raise ValueError("--tolerance-rupees must be a number of 0 or more")
+    return int(round(t * 100))
+
+
+def elsewhere(entries, sku, channel):
+    """Channels where this product does have prices, for when it has none in the one asked about."""
+    return sorted({e["channel"] for e in entries if e["sku"] == sku} - {channel})
+
+
+def cmd_repair(args):
+    n = ledger_from(args).repair()
+    print(f"Moved an unfinished last line ({n} bytes) to ledger.broken, and wrote in the log that this was done. "
+          "If prices were being recorded at that moment, record them again." if n else
+          "Nothing to repair: the last line is complete.")
 
 
 def cmd_record(args):
@@ -41,14 +84,15 @@ def cmd_record(args):
 
 
 def cmd_backfill(args):
+    skips: dict = {}
     if args.orders:
-        obs = read_orders_csv(args.orders, args.channel or "store")
+        obs = read_orders_csv(args.orders, args.channel, skips)
         label = "orders-backfill"
     else:
-        obs = read_price_csv(args.csv, args.channel, backfill=True)
+        obs = read_price_csv(args.csv, args.channel, backfill=True, skips=skips)
         label = "declared-backfill"
-    n = ledger_from(args).append(obs, note="backfill")
-    print(f"Added {n} past prices, labelled '{SOURCES[label]}'. Reports always show them apart from live captures.")
+    n = ledger_from(args).append(_some(obs, skips), note="backfill")
+    print(f"Added {n} past prices under channel '{obs[0].channel}', labelled '{SOURCES[label]}'. Reports always show them apart from live captures.")
 
 
 def cmd_seal(args):
@@ -63,7 +107,8 @@ def cmd_verify(args):
     if r["ok"]:
         print(f"OK: {r['lines']} lines, chain intact{' and key-signed' if r['signed'] else ''}. Head {r['head'][:16]}…")
     else:
-        print("PROBLEM: the log was changed after it was written:")
+        cut = len(r["problems"]) == 1 and "pricehawk repair" in r["problems"][0]
+        print("The log is sound except for its last line:" if cut else "PROBLEM: the log was changed after it was written:")
         for p in r["problems"]:
             print("  -", p)
     if args.json:
@@ -76,8 +121,8 @@ def cmd_check(args):
     entries = led.prices()
     if not entries:
         raise SystemExit("No prices recorded yet. Start with: pricehawk record --csv prices.csv")
-    on = dt.date.fromisoformat(args.announced) if args.announced else None
-    found = check_all(entries, on, tolerance=int(round(args.tolerance_rupees * 100)))
+    on = day(args.announced, "--announced") if args.announced else None
+    found = check_all(entries, on, tolerance=rounding(args))
     counts = {s: sum(f.status == s for f in found) for s in (INFLATED, NEEDS_FIX, FINE, NO_DISCOUNT)}
     print(f"{len(found)} listings: {counts[INFLATED]} inflated, {counts[NEEDS_FIX]} need a fix, "
           f"{counts[FINE]} fine, {counts[NO_DISCOUNT]} with no discount shown.\n")
@@ -86,6 +131,10 @@ def cmd_check(args):
             continue
         print(f"[{f.status.upper()}] {f.channel}/{f.sku} {f.title[:50]}\n    price {fmt(f.price)}, "
               f"shown as was {fmt(f.compare_at)}\n    {f.reason}")
+        other = elsewhere(entries, f.sku, f.channel) if f.prior and f.prior.prior is None else []
+        if other:
+            print(f"    Note: {f.sku} does have prices under channel {', '.join(other)}. If it's the same shop, backfill again "
+                  f"with --channel {f.channel}.")
     if args.csv_out:
         write_rows(args.csv_out,
                    ["status", "channel", "sku", "title", "price", "shown_was_price", "prior_price_30d",
@@ -115,8 +164,8 @@ def print_findings(found, show_all=False):
 def cmd_precheck(args):
     entries = ledger_from(args).prices()
     planned = load(args)
-    starts = dt.date.fromisoformat(args.starts)
-    found = precheck(entries, planned, starts, tolerance=int(round(args.tolerance_rupees * 100)))
+    starts = day(args.starts, "--starts")
+    found = precheck(entries, planned, starts, tolerance=rounding(args))
     print(f"Planned sale starting {starts:%d %b %Y}, checked before it goes live:")
     counts = print_findings(found, args.all)
     if args.csv_out:
@@ -132,10 +181,15 @@ def cmd_precheck(args):
 
 def cmd_prior(args):
     entries = ledger_from(args).prices()
-    on = dt.date.fromisoformat(args.on) if args.on else today_ist()
-    pp = prior_price(entries, args.sku, args.channel or "store", on)
-    print(f"{args.channel or 'store'}/{args.sku}: prior price for a reduction announced on {on:%d %b %Y} is "
+    on = day(args.on, "--on") if args.on else today_ist()
+    have = elsewhere(entries, args.sku, None)
+    channel = args.channel.strip().lower() if args.channel else have[0] if len(have) == 1 else "store"
+    pp = prior_price(entries, args.sku, channel, on)
+    print(f"{channel}/{args.sku}: prior price for a reduction announced on {on:%d %b %Y} is "
           f"{fmt(pp.prior)}\n  window {pp.window_start:%d %b} to {pp.window_end:%d %b}; {pp.coverage_note}")
+    other = elsewhere(entries, args.sku, channel)
+    if pp.prior is None and other:
+        print(f"  {args.sku} does have prices under channel {', '.join(other)}: add --channel {other[0]}")
 
 
 def main(argv=None):
@@ -165,6 +219,9 @@ def main(argv=None):
     v = sub.add_parser("verify", help="check the log hasn't been changed")
     v.add_argument("--json", action="store_true")
     v.set_defaults(fn=cmd_verify)
+
+    rp = sub.add_parser("repair", help="set aside a last log line that a power cut left unfinished")
+    rp.set_defaults(fn=cmd_repair)
 
     c = sub.add_parser("check", help="check every discount shown against the 30-day prior price")
     c.add_argument("--announced", help="treat every discount as announced on this date (YYYY-MM-DD)")
@@ -199,7 +256,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
     try:
         args.fn(args)
-    except (ValueError, FileNotFoundError) as exc:
+    except OSError as exc:
+        raise SystemExit(f"pricehawk: {exc.strerror or exc}: {exc.filename or ''}".rstrip(": "))
+    except (ValueError, ArithmeticError) as exc:
         raise SystemExit(f"pricehawk: {exc}")
 
 
