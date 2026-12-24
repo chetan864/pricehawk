@@ -72,7 +72,8 @@ curl http://127.0.0.1:8704/v1/precheck \
   -d '{"starts": "2027-01-15", "prices": [{"sku": "TSHIRT-RED", "price": 399, "compare_at": 499}]}'
 ```
 
-It listens only on your computer unless you choose otherwise, and writes no log of requests. `/openapi.json` describes every call.
+It listens only on your computer unless you choose otherwise. `/openapi.json` describes every call. With `--keys` each app gets
+its own token, allowed calls, speed limit and end date. Long work can run in the background: send `Prefer: respond-async`.
 [All the calls, a beginner guide and a runbook](https://chetan864.github.io/api.html#pricehawk)
 
 ## Limits

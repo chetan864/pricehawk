@@ -134,3 +134,34 @@ def test_precheck(led):
 def test_future_dates_refused(led):
     with pytest.raises(ValueError):
         led.append([ob("A", 1, 200)])
+
+
+WRITER = """
+import sys
+from pricehawk.ledger import Ledger, Observation
+led = Ledger(sys.argv[1])
+for i in range(40):
+    led.append([Observation(sku=f"{sys.argv[2]}-{i}-{j}", price=100) for j in range(3)])
+"""
+
+
+def test_two_programs_can_write_at_once(tmp_path):
+    """Four separate programs, 480 prices, while a fifth keeps checking: the chain never breaks."""
+    import subprocess
+    import sys
+    from pricehawk.ledger import Ledger
+    led = Ledger(tmp_path / "ledger.jsonl")
+    ps = [subprocess.Popen([sys.executable, "-c", WRITER, str(led.path), str(n)]) for n in range(4)]
+    while any(p.poll() is None for p in ps):
+        assert led.verify()["problems"] == []
+    assert [p.returncode for p in ps] == [0] * 4
+    r = led.verify()
+    assert r["ok"] and r["lines"] == 480
+
+
+def test_a_bad_price_writes_none_of_the_batch(tmp_path):
+    from pricehawk.ledger import Ledger, Observation
+    led = Ledger(tmp_path / "ledger.jsonl")
+    with pytest.raises(ValueError):
+        led.append([Observation(sku="A", price=1), Observation(sku="", price=1)])
+    assert led.verify()["lines"] == 0

@@ -13,14 +13,17 @@ import hashlib
 import hmac
 import json
 import os
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Iterator
 
-try:  # POSIX file lock; on Windows we fall back to no lock (single writer).
+try:
     import fcntl
-except ImportError:  # pragma: no cover
+except ImportError:  # Windows
     fcntl = None
+    import msvcrt
 
 GENESIS = "0" * 64
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -77,6 +80,34 @@ class TamperError(Exception):
     pass
 
 
+@contextmanager
+def _locked(path: Path, wait: float = 60):
+    """One program at a time, on every system, so two writers can't break the chain. The lock is a small file beside the log,
+    and the system lets go of it by itself if a program stops part-way."""
+    with open(path.with_name(path.name + ".lock"), "a+b") as f:
+        if fcntl:
+            fcntl.flock(f, fcntl.LOCK_EX)
+        else:
+            end = time.monotonic() + wait
+            while True:
+                try:
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    if time.monotonic() > end:
+                        raise ValueError(f"{path.name} is in use by another program; try again in a moment") from None
+                    time.sleep(0.05)
+        try:
+            yield
+        finally:
+            if fcntl:
+                fcntl.flock(f, fcntl.LOCK_UN)
+            else:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 class Ledger:
     def __init__(self, path: str | os.PathLike, key: bytes | None = None):
         self.path = Path(path)
@@ -111,72 +142,75 @@ class Ledger:
         """Write observations as one batch. Returns how many lines were written."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         recorded = now_utc()
-        count = 0
-        with self.path.open("a", encoding="utf-8") as f:
-            if fcntl:
-                fcntl.flock(f, fcntl.LOCK_EX)
-            try:
-                seq, prev = self._last()
-                for ob in observations:
-                    if ob.source not in SOURCES:
-                        raise ValueError(f"unknown source {ob.source}")
-                    if not ob.sku:
-                        raise ValueError("a price line has no SKU")
-                    if ob.effective_at and parse_ts(ob.effective_at) > dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1):
-                        raise ValueError(f"{ob.sku}: a price dated {ob.effective_at} is in the future")
-                    seq += 1
-                    body = {
-                        "seq": seq,
-                        "kind": "price",
-                        "recorded_at": recorded,
-                        "effective_at": ob.effective_at or recorded,
-                        "sku": ob.sku,
-                        "title": ob.title,
-                        "channel": ob.channel,
-                        "currency": ob.currency,
-                        "price": ob.price,
-                        "compare_at": ob.compare_at,
-                        "mrp": ob.mrp,
-                        "source": ob.source,
-                    }
-                    if note:
-                        body["note"] = note
-                    entry = self._seal(body, prev)
-                    f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-                    prev = entry["hash"]
-                    count += 1
-                f.flush()
-                os.fsync(f.fileno())
-            finally:
-                if fcntl:
-                    fcntl.flock(f, fcntl.LOCK_UN)
-        return count
+        lines = []
+        with _locked(self.path):
+            seq, prev = self._last()
+            for ob in observations:
+                if ob.source not in SOURCES:
+                    raise ValueError(f"unknown source {ob.source}")
+                if not ob.sku:
+                    raise ValueError("a price line has no SKU")
+                if ob.effective_at and parse_ts(ob.effective_at) > dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1):
+                    raise ValueError(f"{ob.sku}: a price dated {ob.effective_at} is in the future")
+                seq += 1
+                body = {
+                    "seq": seq,
+                    "kind": "price",
+                    "recorded_at": recorded,
+                    "effective_at": ob.effective_at or recorded,
+                    "sku": ob.sku,
+                    "title": ob.title,
+                    "channel": ob.channel,
+                    "currency": ob.currency,
+                    "price": ob.price,
+                    "compare_at": ob.compare_at,
+                    "mrp": ob.mrp,
+                    "source": ob.source,
+                }
+                if note:
+                    body["note"] = note
+                entry = self._seal(body, prev)
+                lines.append(json.dumps(entry, ensure_ascii=False) + "\n")
+                prev = entry["hash"]
+            self._write(lines)
+        return len(lines)
+
+    def _write(self, lines: list[str]) -> None:
+        """All of a batch or, if a line in it is wrong, none of it. Always the same line ending."""
+        with self.path.open("a", encoding="utf-8", newline="\n") as f:
+            f.write("".join(lines))
+            f.flush()
+            os.fsync(f.fileno())
 
     def seal_day(self) -> dict:
         """Append a 'seal' line that commits to everything so far. Copy its hash somewhere
         you don't control alone (email it to yourself, your CA, a WhatsApp note): then even
         a full rewrite of the file can be caught."""
-        with self.path.open("a", encoding="utf-8") as f:
-            if fcntl:
-                fcntl.flock(f, fcntl.LOCK_EX)
-            try:
-                seq, prev = self._last()
-                entry = self._seal({"seq": seq + 1, "kind": "seal", "recorded_at": now_utc(), "lines": seq}, prev)
-                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-                f.flush()
-                os.fsync(f.fileno())
-            finally:
-                if fcntl:
-                    fcntl.flock(f, fcntl.LOCK_UN)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with _locked(self.path):
+            seq, prev = self._last()
+            entry = self._seal({"seq": seq + 1, "kind": "seal", "recorded_at": now_utc(), "lines": seq}, prev)
+            self._write([json.dumps(entry, ensure_ascii=False) + "\n"])
         return entry
 
     # ---------- reading ----------
+    def _size(self) -> int:
+        try:
+            with _locked(self.path):
+                return self.path.stat().st_size
+        except PermissionError:                  # a read-only copy: nobody is writing to it
+            return self.path.stat().st_size
+
     def entries(self) -> Iterator[dict]:
         if not self.path.exists():
             return
-        with self.path.open(encoding="utf-8") as f:
-            for n, line in enumerate(f, 1):
-                line = line.strip()
+        with self.path.open("rb") as f:
+            left = self._size()                  # stop where the log ended when we began, not in a line still being written
+            for n, raw in enumerate(f, 1):
+                if left <= 0:
+                    return
+                left -= len(raw)
+                line = raw.decode("utf-8").strip()
                 if not line:
                     continue
                 try:
