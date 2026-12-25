@@ -98,8 +98,47 @@ def cmd_backfill(args):
 def cmd_seal(args):
     e = ledger_from(args).seal_day()
     print(f"Seal {e['seq']} at {e['recorded_at']}:\n  {e['hash']}\n"
+          + (f"  Merkle root {e['merkle_root']}\n" if e.get("merkle_root") else "") +
           "Copy this line somewhere outside this computer (email it to yourself or your CA). "
           "It proves the log up to now hasn't been rewritten.")
+
+
+def cmd_proof(args):
+    from . import merkle
+    if args.check:
+        with open(args.check, encoding="utf-8") as f:
+            ok, why = merkle.check_proof(json.load(f))
+        print(("OK: " if ok else "PROBLEM: ") + why)
+        sys.exit(0 if ok else 2)
+    led = ledger_from(args)
+    if not led.verify()["ok"]:
+        raise SystemExit("pricehawk: the log fails verify, so no proof can be trusted. Run pricehawk verify")
+    entries = list(led.entries())
+    size = None
+    if args.seal:
+        seal = next((e for e in entries if e.get("kind") == "seal" and e.get("seq") == args.seal), None)
+        if not seal or not seal.get("merkle_root"):
+            raise SystemExit(f"pricehawk: no seal {args.seal} with a Merkle root (seals made before this version have none)")
+        size = seal["lines"]
+    if args.seq:
+        seq = args.seq
+    else:
+        hits = [e for e in entries[:size or len(entries)] if e.get("kind") == "price" and e.get("sku") == args.sku
+                and (not args.channel or e.get("channel") == args.channel.strip().lower())]
+        if not hits:
+            raise SystemExit(f"pricehawk: no price line for {args.sku}")
+        seq = hits[-1]["seq"]
+    proof = merkle.make_proof(entries, seq, size)
+    if args.seal:
+        proof["seal"] = args.seal
+    text = merkle.dumps(proof)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(f"Proof for line {seq} written to {args.out}. Share it with the root {proof['root'][:16]}…; "
+              "anyone can check it with: pricehawk proof --check FILE")
+    else:
+        print(text)
 
 
 def cmd_verify(args):
@@ -219,6 +258,15 @@ def main(argv=None):
     v = sub.add_parser("verify", help="check the log hasn't been changed")
     v.add_argument("--json", action="store_true")
     v.set_defaults(fn=cmd_verify)
+
+    pf = sub.add_parser("proof", help="prove one price line is in the log without sharing the rest (Merkle proof)")
+    pf.add_argument("sku", nargs="?", help="the SKU (its latest price line is used, unless --seq)")
+    pf.add_argument("--seq", type=int, help="a line number in the log")
+    pf.add_argument("--channel")
+    pf.add_argument("--seal", type=int, help="prove against this seal's root (the one you copied elsewhere)")
+    pf.add_argument("--out", help="write the proof to this JSON file")
+    pf.add_argument("--check", metavar="PROOF.json", help="check a proof file someone gave you")
+    pf.set_defaults(fn=cmd_proof)
 
     rp = sub.add_parser("repair", help="set aside a last log line that a power cut left unfinished")
     rp.set_defaults(fn=cmd_repair)

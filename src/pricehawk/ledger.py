@@ -211,9 +211,18 @@ class Ledger:
         you don't control alone (email it to yourself, your CA, a WhatsApp note): then even
         a full rewrite of the file can be caught."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        from .merkle import leaf_hash, root
         with _locked(self.path):
             seq, prev = self._last()
-            entry = self._seal({"seq": seq + 1, "kind": "seal", "recorded_at": now_utc(), "lines": seq}, prev)
+            leaves = []
+            for n, raw in enumerate(self.path.read_bytes().splitlines(), 1) if self.path.exists() else ():
+                if raw.strip():          # read here, not via entries(): we already hold the lock
+                    try:
+                        leaves.append(leaf_hash(json.loads(raw)["hash"]))
+                    except (ValueError, KeyError, TypeError):
+                        raise TamperError(f"line {n} is not a valid log line; run pricehawk verify") from None
+            entry = self._seal({"seq": seq + 1, "kind": "seal", "recorded_at": now_utc(), "lines": seq,
+                                "merkle_root": root(leaves).hex()}, prev)
             self._write([json.dumps(entry, ensure_ascii=False) + "\n"])
         return entry
 
@@ -292,7 +301,8 @@ class Ledger:
                     if not hmac.compare_digest(want, str(e.get("mac", ""))):
                         problems.append(f"line {n} (seq {e.get('seq')}): key signature missing or wrong")
                 if e.get("kind") == "seal":
-                    seals.append({"seq": e["seq"], "at": e["recorded_at"], "hash": e["hash"]})
+                    seals.append({"seq": e["seq"], "at": e["recorded_at"], "hash": e["hash"],
+                                  "merkle_root": e.get("merkle_root")})
                 prev = str(e.get("hash"))
                 expected_seq = (e.get("seq") or expected_seq) + 1
                 if len(problems) >= 50:

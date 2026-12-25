@@ -50,6 +50,23 @@ prints a hash to keep outside your computer (email it to yourself or your CA).
 Prices rebuilt from orders or typed in later are labelled as backfill and are always shown apart
 from live captures.
 
+## Prove one price without sharing your whole price list
+
+When a marketplace, a buyer or a regulator asks what an item cost on a given day, you don't want
+to hand over every price you've ever set. Each `pricehawk seal` now also records a Merkle root,
+the same kind of tree Google's Certificate Transparency logs use (RFC 6962). From it you can give
+out one price line with a short proof:
+
+```
+pricehawk seal                                  # copy the Merkle root it prints somewhere outside this computer
+pricehawk proof SKU-123 --seal 42 --out proof.json
+pricehawk proof --check proof.json              # anyone can check it, with only that file
+```
+
+The check confirms the line wasn't changed and sits under that root. If the root matches the one
+you copied out earlier, the line can't have been added or edited afterwards. Nothing leaves your
+machine unless you send the proof yourself.
+
 ## How the prior price is worked out
 
 * Window: the 30 calendar days (Indian time) before the day the discount was announced. A sale
